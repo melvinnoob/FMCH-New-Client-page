@@ -1,0 +1,191 @@
+Here is the complete and verified API reference for communicating with the Calagopus panel.
+
+All requests to the Calagopus Application API require the following HTTP headers:
+Authorization: Bearer <APPLICATION_API_KEY>
+Accept: application/json
+Content-Type: application/json
+1. User Management Endpoints
+GET /api/application/users/external/{external_id}
+Purpose: Checks if a user profile already exists in Calagopus using your platform’s unique user ID.
+Success Status: 200 OK
+Response Body:
+JSON
+{
+  "object": "user",
+  "attributes": {
+    "id": 12,
+    "external_id": "usr_98234",
+    "uuid": "a1b2c3d4-e5f6-7890-abcd-1234567890ab",
+    "username": "johndoe",
+    "email": "john@example.com",
+    "first_name": "John",
+    "last_name": "Doe",
+    "language": "en",
+    "root_admin": false,
+    "created_at": "2026-08-16T10:00:00.000000Z"
+  }
+}
+Error Handling: Returns 404 Not Found if the user does not exist. Your system should catch this 404 and immediately call POST /api/application/users to create the account.
+POST /api/application/users
+Purpose: Registers a new user account on the panel when a client does not yet have a linked panel profile.
+Request Body:
+JSON
+{
+  "email": "john@example.com",
+  "username": "johndoe",
+  "first_name": "John",
+  "last_name": "Doe",
+  "external_id": "usr_98234"
+}
+Success Status: 201 Created
+Response Body:
+JSON
+{
+  "object": "user",
+  "attributes": {
+    "id": 12,
+    "external_id": "usr_98234",
+    "uuid": "a1b2c3d4-e5f6-7890-abcd-1234567890ab",
+    "username": "johndoe",
+    "email": "john@example.com",
+    "first_name": "John",
+    "last_name": "Doe",
+    "language": "en",
+    "root_admin": false,
+    "created_at": "2026-08-16T10:00:00.000000Z"
+  }
+}
+What to store: Save attributes.id (12) on your client record. You will pass this ID as the user parameter when creating servers.
+2. Server Provisioning Endpoints
+POST /api/application/servers
+Purpose: Deploys and provisions a new virtual server instance with assigned hardware resources and startup configurations.
+Request Body:
+JSON
+{
+  "name": "Minecraft Server #1021",
+  "user": 12,
+  "egg": 1,
+  "docker_image": "ghcr.io/pterodactyl/yolks:java_17",
+  "startup": "java -Xms128M -Xmx{{SERVER_MEMORY}}M -jar server.jar",
+  "environment": {
+    "SERVER_JARFILE": "server.jar",
+    "VANILLA_VERSION": "latest"
+  },
+  "limits": {
+    "memory": 2048,
+    "swap": 0,
+    "disk": 10240,
+    "io": 500,
+    "cpu": 100
+  },
+  "feature_limits": {
+    "databases": 1,
+    "allocations": 1,
+    "backups": 1
+  },
+  "allocation": {
+    "default": 15
+  }
+}
+Success Status: 201 Created
+Response Body:
+JSON
+{
+  "object": "server",
+  "attributes": {
+    "id": 105,
+    "external_id": "srv_77182",
+    "uuid": "f81d4fae-7dec-11d0-a765-00a0c91e6bf6",
+    "identifier": "b8f4a12c",
+    "name": "Minecraft Server #1021",
+    "user": 12,
+    "node": 1,
+    "allocation": 15,
+    "suspended": false,
+    "limits": {
+      "memory": 2048,
+      "swap": 0,
+      "disk": 10240,
+      "io": 500,
+      "cpu": 100
+    },
+    "feature_limits": {
+      "databases": 1,
+      "allocations": 1,
+      "backups": 1
+    },
+    "created_at": "2026-08-16T10:05:00.000000Z"
+  }
+}
+What to store: Save attributes.id (105) for lifecycle management API calls, and attributes.identifier (b8f4a12c) if you want to direct users to their server URL in the web interface ([https://panel.domain.com/server/b8f4a12c](https://panel.domain.com/server/b8f4a12c)).
+GET /api/application/servers/{server_id}
+Purpose: Queries the current status, allocation specs, and configuration parameters of a specific server.
+Success Status: 200 OK
+Response Body:
+JSON
+{
+  "object": "server",
+  "attributes": {
+    "id": 105,
+    "external_id": "srv_77182",
+    "uuid": "f81d4fae-7dec-11d0-a765-00a0c91e6bf6",
+    "identifier": "b8f4a12c",
+    "name": "Minecraft Server #1021",
+    "user": 12,
+    "node": 1,
+    "suspended": false,
+    "limits": {
+      "memory": 2048,
+      "swap": 0,
+      "disk": 10240,
+      "io": 500,
+      "cpu": 100
+    }
+  }
+}
+3. Service Lifecycle & State Endpoints
+POST /api/application/servers/{server_id}/suspend
+Purpose: Locks access to a server and forces the underlying process to shut down.
+Success Status: 204 No Content
+Response Body: (Empty)
+POST /api/application/servers/{server_id}/unsuspend
+Purpose: Lifts a suspension, enabling power management and file system access for the server.
+Success Status: 204 No Content
+Response Body: (Empty)
+DELETE /api/application/servers/{server_id}
+Purpose: Permanently deletes the server instance, wiping its storage and freeing network allocations.
+Success Status: 204 No Content
+Response Body: (Empty)
+PATCH /api/application/servers/{server_id}/build
+Purpose: Dynamically updates hardware allocations (RAM, CPU, disk) without needing to delete and recreate the server instance.
+Request Body:
+JSON
+{
+  "allocation": 15,
+  "memory": 4096,
+  "swap": 0,
+  "disk": 20480,
+  "io": 500,
+  "cpu": 200,
+  "feature_limits": {
+    "databases": 2,
+    "allocations": 2,
+    "backups": 2
+  }
+}
+Success Status: 200 OK
+Response Body:
+JSON
+{
+  "object": "server",
+  "attributes": {
+    "id": 105,
+    "limits": {
+      "memory": 4096,
+      "swap": 0,
+      "disk": 20480,
+      "io": 500,
+      "cpu": 200
+    }
+  }
+}

@@ -1,0 +1,524 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: auth
+    description: Local account authentication
+  - name: account
+    description: Current account
+  - name: servers
+    description: Minecraft server lifecycle
+  - name: admin
+    description: Admin-only controls
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /auth/me:
+    get:
+      operationId: getAuthMe
+      tags: [auth]
+      summary: Get the current session
+      responses:
+        "200":
+          description: Current session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSession"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /auth/signup:
+    post:
+      operationId: signUp
+      tags: [auth]
+      summary: Create a new account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignUpInput"
+      responses:
+        "201":
+          description: Created session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSession"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Username or email already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /auth/login:
+    post:
+      operationId: logIn
+      tags: [auth]
+      summary: Sign into an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Created session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSession"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /auth/logout:
+    post:
+      operationId: logOut
+      tags: [auth]
+      summary: End the current session
+      responses:
+        "204":
+          description: Session ended
+  /account:
+    get:
+      operationId: getAccount
+      tags: [account]
+      summary: Get the current account and server
+      responses:
+        "200":
+          description: Account details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /servers:
+    get:
+      operationId: getMyServer
+      tags: [servers]
+      summary: Get the current user's server
+      responses:
+        "200":
+          description: Server or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MinecraftServer"
+        "204":
+          description: No server has been created
+    post:
+      operationId: createServer
+      tags: [servers]
+      summary: Create the current user's one free server
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServerInput"
+      responses:
+        "201":
+          description: Created server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MinecraftServer"
+        "400":
+          description: Invalid server input or missing upstream config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Account already owns a server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /servers/{serverId}:
+    get:
+      operationId: getServer
+      tags: [servers]
+      summary: Get a server
+      parameters:
+        - $ref: "#/components/parameters/ServerId"
+      responses:
+        "200":
+          description: Server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MinecraftServer"
+        "404":
+          description: Server not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteServer
+      tags: [servers]
+      summary: Permanently delete a server
+      parameters:
+        - $ref: "#/components/parameters/ServerId"
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Server not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /servers/{serverId}/suspend:
+    post:
+      operationId: suspendServer
+      tags: [servers]
+      summary: Suspend a server
+      parameters:
+        - $ref: "#/components/parameters/ServerId"
+      responses:
+        "200":
+          description: Updated server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MinecraftServer"
+  /servers/{serverId}/unsuspend:
+    post:
+      operationId: unsuspendServer
+      tags: [servers]
+      summary: Unsuspend a server
+      parameters:
+        - $ref: "#/components/parameters/ServerId"
+      responses:
+        "200":
+          description: Updated server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MinecraftServer"
+  /servers/{serverId}/build:
+    patch:
+      operationId: updateServerBuild
+      tags: [servers]
+      summary: Update server resources
+      parameters:
+        - $ref: "#/components/parameters/ServerId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServerBuildInput"
+      responses:
+        "200":
+          description: Updated server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MinecraftServer"
+  /admin/users:
+    get:
+      operationId: getAdminUsers
+      tags: [admin]
+      summary: List all local accounts
+      responses:
+        "200":
+          description: Users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminUser"
+  /admin/users/{userId}:
+    patch:
+      operationId: updateAdminUser
+      tags: [admin]
+      summary: Update a user's role or status
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminUserUpdate"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+  /admin/settings:
+    get:
+      operationId: getAdminSettings
+      tags: [admin]
+      summary: Get upstream panel settings
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PanelSettings"
+    patch:
+      operationId: updateAdminSettings
+      tags: [admin]
+      summary: Update upstream panel settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PanelSettingsUpdate"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PanelSettings"
+components:
+  parameters:
+    ServerId:
+      name: serverId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [user, admin]
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, username, email, role, isActive, createdAt]
+    AuthSession:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        expiresAt:
+          type: string
+          format: date-time
+      required: [user, expiresAt]
+    SignUpInput:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 24
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+      required: [username, email, password]
+    LoginInput:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+      required: [username, password]
+    Account:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        server:
+          anyOf:
+            - $ref: "#/components/schemas/MinecraftServer"
+            - type: "null"
+      required: [user, server]
+    MinecraftServer:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        status:
+          type: string
+          enum: [provisioning, running, suspended, offline, error]
+        panelId:
+          type: [integer, "null"]
+        identifier:
+          type: [string, "null"]
+        panelUrl:
+          type: [string, "null"]
+        memory:
+          type: integer
+        disk:
+          type: integer
+        cpu:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, name, status, panelId, identifier, panelUrl, memory, disk, cpu, createdAt, updatedAt]
+    ServerInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 3
+          maxLength: 48
+        version:
+          type: string
+          minLength: 1
+          maxLength: 24
+      required: [name, version]
+    ServerBuildInput:
+      type: object
+      properties:
+        memory:
+          type: integer
+          minimum: 512
+          maximum: 16384
+        disk:
+          type: integer
+          minimum: 2048
+          maximum: 102400
+        cpu:
+          type: integer
+          minimum: 25
+          maximum: 400
+      required: [memory, disk, cpu]
+    AdminUser:
+      allOf:
+        - $ref: "#/components/schemas/User"
+        - type: object
+          properties:
+            server:
+              anyOf:
+                - $ref: "#/components/schemas/MinecraftServer"
+                - type: "null"
+          required: [server]
+    AdminUserUpdate:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [user, admin]
+        isActive:
+          type: boolean
+    PanelSettings:
+      type: object
+      properties:
+        baseUrl:
+          type: string
+        apiKeyConfigured:
+          type: boolean
+        defaultEgg:
+          type: integer
+        defaultDockerImage:
+          type: string
+        defaultStartup:
+          type: string
+        defaultAllocation:
+          type: integer
+      required: [baseUrl, apiKeyConfigured, defaultEgg, defaultDockerImage, defaultStartup, defaultAllocation]
+    PanelSettingsUpdate:
+      type: object
+      properties:
+        baseUrl:
+          type: string
+          format: uri
+        apiKey:
+          type: string
+          minLength: 1
+        defaultEgg:
+          type: integer
+          minimum: 1
+        defaultDockerImage:
+          type: string
+          minLength: 1
+        defaultStartup:
+          type: string
+          minLength: 1
+        defaultAllocation:
+          type: integer
+          minimum: 1
+
